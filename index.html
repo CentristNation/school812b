@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZIP Code Analytics Dashboard</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Leaflet Draw CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+    
+    <!-- Bootstrap CSS for professional styling -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f8f9fa;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .main-container {
+            display: flex;
+            height: calc(100vh - 80px);
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .sidebar {
+            width: 400px;
+            background: white;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        
+        .sidebar-header {
+            background: #495057;
+            color: white;
+            padding: 1rem;
+            text-align: center;
+        }
+        
+        .controls-section {
+            padding: 1.5rem;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .summary-section {
+            padding: 1.5rem;
+        }
+        
+        .btn-custom {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-custom:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            color: white;
+        }
+        
+        .btn-outline-custom {
+            border: 2px solid #667eea;
+            color: #667eea;
+            background: transparent;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-outline-custom:hover {
+            background: #667eea;
+            color: white;
+        }
+        
+        .summary-table {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .summary-table th {
+            background: #f8f9fa;
+            border-top: none;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .metric-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+        }
+        
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .metric-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .selection-info {
+            background: #e3f2fd;
+            border: 1px solid #bbdefb;
+            border-radius: 6px;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #6c757d;
+        }
+        
+        .zip-selected {
+            stroke: #ff6b35 !important;
+            stroke-width: 3 !important;
+            fill-opacity: 0.8 !important;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .status-active {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .status-inactive {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        .legend {
+            background: white;
+            line-height: 1.5;
+            padding: 0.8rem;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .legend-title {
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.3rem;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 15px;
+            margin-right: 0.5rem;
+            border: 1px solid #ccc;
+        }
+
+        .debug-info {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 4px;
+            padding: 0.5rem;
+            margin-bottom: 1rem;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="container-fluid">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h1 class="h3 mb-0">
+                        <i class="fas fa-map-marked-alt me-2"></i>
+                        ZIP Code Analytics Dashboard
+                    </h1>
+                </div>
+                <div class="col-auto">
+                    <span class="status-badge status-active" id="dataStatus">
+                        <i class="fas fa-circle me-1"></i>Ready
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Map Container -->
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <!-- Sidebar Header -->
+            <div class="sidebar-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    Analysis Tools
+                </h5>
+            </div>
+
+            <!-- Controls Section -->
+            <div class="controls-section">
+                <h6 class="fw-bold mb-3">Selection Tools</h6>
+                
+                <div class="d-grid gap-2 mb-3">
+                    <button class="btn btn-custom" id="drawPolygon">
+                        <i class="fas fa-draw-polygon me-2"></i>Draw Selection Area
+                    </button>
+                    <button class="btn btn-outline-custom" id="clearSelection">
+                        <i class="fas fa-eraser me-2"></i>Clear Selection
+                    </button>
+                </div>
+
+                <div class="selection-info" id="selectionInfo" style="display: none;">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-info-circle me-2 text-info"></i>
+                        <span id="selectionCount">0 ZIP codes selected</span>
+                    </div>
+                </div>
+
+                <!-- Debug info -->
+                <div class="debug-info" id="debugInfo" style="display: none;">
+                    <strong>Debug:</strong> <span id="debugText"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Quick Filters</label>
+                    <select class="form-select" id="quickFilter">
+                        <option value="">All ZIP codes</option>
+                        <option value="high_population">High Population Areas</option>
+                        <option value="urban">Urban Areas</option>
+                        <option value="rural">Rural Areas</option>
+                        <option value="pre_k_90th">Pre-K 90th Percentile</option>
+                        <option value="grade1_90th">Grade 1 90th Percentile</option>
+                        <option value="grade2_90th">Grade 2 90th Percentile</option>
+                        <option value="grade3_90th">Grade 3 90th Percentile</option>
+                        <option value="grade4_90th">Grade 4 90th Percentile</option>
+                        <option value="grade5_90th">Grade 5 90th Percentile</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Summary Section -->
+            <div class="summary-section">
+                <h6 class="fw-bold mb-3">
+                    <i class="fas fa-calculator me-2"></i>
+                    Summary Statistics
+                </h6>
+                
+                <!-- Key Metrics -->
+                <div id="keyMetrics">
+                    <div class="metric-card">
+                        <div class="metric-label">Total ZIP Codes</div>
+                        <div class="metric-value" id="totalZips">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Selected Areas</div>
+                        <div class="metric-value" id="selectedZips">0</div>
+                    </div>
+                </div>
+
+                <!-- Summary Table -->
+                <div class="table-responsive">
+                    <table class="table table-sm summary-table" id="summaryTable">
+                        <thead>
+                            <tr>
+                                <th>Metric</th>
+                                <th>Value</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summaryTableBody">
+                            <tr>
+                                <td colspan="2" class="text-center text-muted">
+                                    <i class="fas fa-mouse-pointer me-2"></i>
+                                    Select ZIP codes to view summary
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Export Options -->
+                <div class="mt-3">
+                    <h6 class="fw-bold mb-2">Export Data</h6>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-custom btn-sm" id="exportCSV" disabled>
+                            <i class="fas fa-download me-2"></i>Export CSV
+                        </button>
+                        <button class="btn btn-outline-custom btn-sm" id="exportJSON" disabled>
+                            <i class="fas fa-code me-2"></i>Export JSON
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Leaflet Draw JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        class ZipCodeDashboard {
+            constructor() {
+                this.map = null;
+                this.geojsonLayer = null;
+                this.drawControl = null;
+                this.drawnItems = null;
+                this.selectedZips = new Set();
+                this.allData = null;
+                this.isDrawing = false;
+                this.populationField = null;
+                this.populationBreaks = [];
+                this.colors = ['#ffffcc', '#c7e9b4', '#7fcdbb', '#41b6c4', '#2c7fb8', '#253494'];
+                this.layersByZip = new Map(); // Store layer references by ZIP code
+                this.gradeFields = {}; // Store identified grade fields
+                
+                this.init();
+            }
+
+            debug(message) {
+                console.log(message);
+                document.getElementById('debugText').textContent = message;
+                document.getElementById('debugInfo').style.display = 'block';
+            }
+
+            async init() {
+                this.initMap();
+                this.setupEventListeners();
+                await this.loadGeoJSON();
+                this.updateUI();
+            }
+
+            initMap() {
+                // Initialize map
+                this.map = L.map('map').setView([39.8283, -98.5795], 4);
+
+                // Add tile layer
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(this.map);
+
+                // Initialize drawn items layer
+                this.drawnItems = new L.FeatureGroup();
+                this.map.addLayer(this.drawnItems);
+
+                // Initialize draw control
+                this.drawControl = new L.Control.Draw({
+                    position: 'topright',
+                    draw: {
+                        polygon: true,
+                        rectangle: true,
+                        circle: false,
+                        marker: false,
+                        polyline: false,
+                        circlemarker: false
+                    },
+                    edit: {
+                        featureGroup: this.drawnItems,
+                        remove: true
+                    }
+                });
+
+                // Map events for drawing
+                this.map.on(L.Draw.Event.CREATED, (e) => {
+                    const layer = e.layer;
+                    this.drawnItems.addLayer(layer);
+                    this.selectZipsInPolygon(layer);
+                    this.cancelDrawing();
+                });
+
+                this.map.on(L.Draw.Event.DELETED, () => {
+                    this.clearSelection();
+                });
+            }
+
+            async loadGeoJSON() {
+                try {
+                    // Update status
+                    document.getElementById('dataStatus').innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Loading';
+                    document.getElementById('dataStatus').className = 'status-badge status-inactive';
+
+                    // Load GeoJSON file
+                    const response = await fetch('./data.geojson');
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    this.allData = await response.json();
+                    this.debug(`Loaded ${this.allData.features.length} ZIP codes`);
+                    
+                    // Identify population and grade fields
+                    this.identifyFields();
+                    
+                    // Calculate population breaks for coloring
+                    this.calculatePopulationBreaks();
+                    
+                    // Add to map with population-based coloring
+                    this.geojsonLayer = L.geoJSON(this.allData, {
+                        style: (feature) => this.getFeatureStyle(feature),
+                        onEachFeature: (feature, layer) => {
+                            // Store feature reference and layer mapping
+                            layer.feature = feature;
+                            const zipCode = this.getZipCode(feature);
+                            this.layersByZip.set(zipCode, layer);
+                            
+                            // Add click handler for individual ZIP selection
+                            layer.on('click', (e) => {
+                                L.DomEvent.stopPropagation(e);
+                                this.toggleZipSelection(feature, layer);
+                            });
+
+                            // Add hover effect
+                            layer.on('mouseover', function() {
+                                const originalStyle = this.options.originalStyle || this.options;
+                                this.setStyle({
+                                    fillOpacity: Math.min(originalStyle.fillOpacity + 0.3, 0.9),
+                                    weight: 3
+                                });
+                            });
+
+                            layer.on('mouseout', function() {
+                                if (!this.options.isSelected) {
+                                    const originalStyle = this.options.originalStyle || this.options;
+                                    this.setStyle(originalStyle);
+                                }
+                            });
+
+                            // Add popup with ZIP code info
+                            layer.bindPopup(`
+                                <div class="popup-content">
+                                    <h6><strong>ZIP Code: ${zipCode}</strong></h6>
+                                    ${this.generatePopupContent(feature.properties)}
+                                </div>
+                            `);
+                        }
+                    }).addTo(this.map);
+
+                    // Add legend
+                    this.addLegend();
+
+                    // Fit map to data bounds
+                    this.map.fitBounds(this.geojsonLayer.getBounds());
+
+                    // Update status
+                    document.getElementById('dataStatus').innerHTML = '<i class="fas fa-circle me-1"></i>Ready';
+                    document.getElementById('dataStatus').className = 'status-badge status-active';
+
+                    // Update total count
+                    document.getElementById('totalZips').textContent = this.allData.features.length.toLocaleString();
+
+                } catch (error) {
+                    console.error('Error loading GeoJSON:', error);
+                    document.getElementById('dataStatus').innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Error';
+                    document.getElementById('dataStatus').className = 'status-badge status-inactive';
+                    alert('Error loading GeoJSON file. Please ensure "data.geojson" is in the same folder as this HTML file.');
+                }
+            }
+
+            identifyFields() {
+                if (!this.allData.features.length) return;
+                
+                const props = this.allData.features[0].properties;
+                console.log('Available fields:', Object.keys(props));
+                
+                // Identify population field
+                const possiblePopFields = Object.keys(props).filter(key => 
+                    key.toLowerCase().includes('pop') || 
+                    key.toLowerCase().includes('population') ||
+                    key.toLowerCase().includes('total')
+                );
+                
+                if (possiblePopFields.includes('population')) {
+                    this.populationField = 'population';
+                } else if (possiblePopFields.includes('pop')) {
+                    this.populationField = 'pop';
+                } else if (possiblePopFields.length > 0) {
+                    this.populationField = possiblePopFields[0];
+                } else {
+                    // Fallback to first numeric field
+                    const numericFields = Object.keys(props).filter(key => 
+                        typeof props[key] === 'number' && props[key] > 0
+                    );
+                    this.populationField = numericFields[0] || null;
+                }
+                
+                // Identify grade fields
+                Object.keys(props).forEach(key => {
+                    const lowerKey = key.toLowerCase();
+                    if (lowerKey.includes('pre_k') || lowerKey.includes('prek')) {
+                        this.gradeFields.pre_k = key;
+                    } else if (lowerKey.includes('grade1') || lowerKey.includes('grade_1')) {
+                        this.gradeFields.grade1 = key;
+                    } else if (lowerKey.includes('grade2') || lowerKey.includes('grade_2')) {
+                        this.gradeFields.grade2 = key;
+                    } else if (lowerKey.includes('grade3') || lowerKey.includes('grade_3')) {
+                        this.gradeFields.grade3 = key;
+                    } else if (lowerKey.includes('grade4') || lowerKey.includes('grade_4')) {
+                        this.gradeFields.grade4 = key;
+                    } else if (lowerKey.includes('grade5') || lowerKey.includes('grade_5')) {
+                        this.gradeFields.grade5 = key;
+                    }
+                });
+                
+                console.log('Population field:', this.populationField);
+                console.log('Grade fields:', this.gradeFields);
+            }
+
+            calculatePopulationBreaks() {
+                if (!this.populationField) return;
+                
+                const populations = this.allData.features
+                    .map(f => f.properties[this.populationField])
+                    .filter(val => typeof val === 'number' && !isNaN(val))
+                    .sort((a, b) => a - b);
+                
+                if (populations.length === 0) return;
+                
+                // Create quantile breaks
+                this.populationBreaks = [];
+                for (let i = 0; i < this.colors.length; i++) {
+                    const quantile = i / (this.colors.length - 1);
+                    const index = Math.floor(quantile * (populations.length - 1));
+                    this.populationBreaks.push(populations[index]);
+                }
+                
+                console.log('Population breaks:', this.populationBreaks);
+            }
+
+            getPopulationColor(population) {
+                if (!this.populationField || this.populationBreaks.length === 0) {
+                    return '#3388ff';
+                }
+                
+                for (let i = this.populationBreaks.length - 1; i >= 0; i--) {
+                    if (population >= this.populationBreaks[i]) {
+                        return this.colors[i];
+                    }
+                }
+                return this.colors[0];
+            }
+
+            getFeatureStyle(feature) {
+                const population = feature.properties[this.populationField] || 0;
+                const fillColor = this.getPopulationColor(population);
+                
+                return {
+                    fillColor: fillColor,
+                    weight: 1,
+                    opacity: 0.8,
+                    color: '#666',
+                    fillOpacity: 0.6,
+                    originalStyle: {
+                        fillColor: fillColor,
+                        weight: 1,
+                        opacity: 0.8,
+                        color: '#666',
+                        fillOpacity: 0.6
+                    }
+                };
+            }
+
+            addLegend() {
+                if (!this.populationField || this.populationBreaks.length === 0) return;
+                
+                const legend = L.control({position: 'bottomright'});
+                
+                legend.onAdd = () => {
+                    const div = L.DomUtil.create('div', 'legend');
+                    div.innerHTML = '<div class="legend-title">Population</div>';
+                    
+                    for (let i = 0; i < this.colors.length; i++) {
+                        const value = this.populationBreaks[i];
+                        const nextValue = this.populationBreaks[i + 1];
+                        
+                        let label = '';
+                        if (i === 0) {
+                            label = `< ${this.formatNumber(nextValue || value)}`;
+                        } else if (i === this.colors.length - 1) {
+                            label = `≥ ${this.formatNumber(value)}`;
+                        } else {
+                            label = `${this.formatNumber(value)} - ${this.formatNumber(nextValue)}`;
+                        }
+                        
+                        div.innerHTML += `
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: ${this.colors[i]}"></div>
+                                <span>${label}</span>
+                            </div>
+                        `;
+                    }
+                    
+                    return div;
+                };
+                
+                legend.addTo(this.map);
+            }
+
+            formatNumber(num) {
+                if (num >= 1000000) {
+                    return (num / 1000000).toFixed(1) + 'M';
+                } else if (num >= 1000) {
+                    return (num / 1000).toFixed(0) + 'K';
+                } else {
+                    return num.toLocaleString();
+                }
+            }
+
+            generatePopupContent(properties) {
+                let content = '';
+                const keys = Object.keys(properties).slice(0, 8);
+                
+                keys.forEach(key => {
+                    if (properties[key] !== null && properties[key] !== undefined) {
+                        let value = properties[key];
+                        if (typeof value === 'number') {
+                            value = value.toLocaleString();
+                        }
+                        content += `<div><strong>${this.formatFieldName(key)}:</strong> ${value}</div>`;
+                    }
+                });
+                
+                return content;
+            }
+
+            toggleZipSelection(feature, layer) {
+                const zipCode = this.getZipCode(feature);
+                
+                if (this.selectedZips.has(zipCode)) {
+                    // Deselect
+                    this.selectedZips.delete(zipCode);
+                    const originalStyle = layer.options.originalStyle;
+                    layer.setStyle(originalStyle);
+                    layer.options.isSelected = false;
+                } else {
+                    // Select
+                    this.selectedZips.add(zipCode);
+                    layer.setStyle({
+                        fillColor: '#ff6b35',
+                        fillOpacity: 0.8,
+                        color: '#ff6b35',
+                        weight: 3
+                    });
+                    layer.options.isSelected = true;
+                }
+                
+                this.debug(`Selected ZIP codes: ${this.selectedZips.size}`);
+                this.updateSummary();
+            }
+
+            selectZipsInPolygon(polygon) {
+                if (!this.geojsonLayer) return;
+                
+                let selectedCount = 0;
+                
+                // Get polygon bounds for initial filtering
+                const polygonBounds = polygon.getBounds();
+                
+                this.geojsonLayer.eachLayer((layer) => {
+                    const feature = layer.feature;
+                    if (!feature || !feature.geometry) return;
+                    
+                    // Quick bounds check first
+                    const layerBounds = layer.getBounds();
+                    if (!polygonBounds.intersects(layerBounds)) return;
+                    
+                    // Get centroid of the ZIP code polygon
+                    const centroid = this.getPolygonCentroid(feature.geometry);
+                    if (!centroid) return;
+                    
+                    // Check if centroid is inside the drawn polygon
+                    const point = L.latLng(centroid[0], centroid[1]);
+                    
+                    // For polygon, check if point is inside
+                    if (polygon instanceof L.Polygon) {
+                        const polygonLatLngs = polygon.getLatLngs()[0];
+                        if (this.isPointInPolygon(point, polygonLatLngs)) {
+                            this.selectZipLayer(feature, layer);
+                            selectedCount++;
+                        }
+                    }
+                    // For rectangle, use bounds check
+                    else if (polygon instanceof L.Rectangle) {
+                        if (polygon.getBounds().contains(point)) {
+                            this.selectZipLayer(feature, layer);
+                            selectedCount++;
+                        }
+                    }
+                });
+                
+                this.debug(`Polygon selection: ${selectedCount} ZIP codes selected`);
+                this.updateSummary();
+            }
+
+            selectZipLayer(feature, layer) {
+                const zipCode = this.getZipCode(feature);
+                if (!this.selectedZips.has(zipCode)) {
+                    this.selectedZips.add(zipCode);
+                    layer.setStyle({
+                        fillColor: '#ff6b35',
+                        fillOpacity: 0.8,
+                        color: '#ff6b35',
+                        weight: 3
+                    });
+                    layer.options.isSelected = true;
+                }
+            }
+
+            getPolygonCentroid(geometry) {
+                try {
+                    if (geometry.type === 'Polygon') {
+                        const coords = geometry.coordinates[0];
+                        let latSum = 0, lngSum = 0;
+                        const len = coords.length - 1; // Last point equals first point
+                        for (let i = 0; i < len; i++) {
+                            lngSum += coords[i][0];
+                            latSum += coords[i][1];
+                        }
+                        return [latSum / len, lngSum / len];
+                    } else if (geometry.type === 'MultiPolygon') {
+                        const coords = geometry.coordinates[0][0];
+                        let latSum = 0, lngSum = 0;
+                        const len = coords.length - 1;
+                        for (let i = 0; i < len; i++) {
+                            lngSum += coords[i][0];
+                            latSum += coords[i][1];
+                        }
+                        return [latSum / len, lngSum / len];
+                    }
+                } catch (e) {
+                    console.error('Error calculating centroid:', e);
+                }
+                return null;
+            }
+
+            isPointInPolygon(point, polygon) {
+                const lat = point.lat;
+                const lng = point.lng;
+                let inside = false;
+                
+                for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                    const xi = polygon[i].lng, yi = polygon[i].lat;
+                    const xj = polygon[j].lng, yj = polygon[j].lat;
+                    
+                    if (((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi)) {
+                        inside = !inside;
+                    }
+                }
+                
+                return inside;
+            }
+
+            getZipCode(feature) {
+                const props = feature.properties;
+                return props.ZIP || 
+                       props.zip || 
+                       props.ZCTA5CE10 || 
+                       props.zipcode ||
+                       props.GEOID ||
+                       props.ZCTA5CE20 ||
+                       props.NAME ||
+                       props.GEOID10 ||
+                       'Unknown';
+            }
+
+            clearSelection() {
+                this.selectedZips.clear();
+                this.drawnItems.clearLayers();
+                
+                if (this.geojsonLayer) {
+                    this.geojsonLayer.eachLayer((layer) => {
+                        const originalStyle = layer.options.originalStyle;
+                        if (originalStyle) {
+                            layer.setStyle(originalStyle);
+                        }
+                        layer.options.isSelected = false;
+                    });
+                }
+                
+                this.debug('Selection cleared');
+                this.updateSummary();
+            }
+
+            updateSummary() {
+                const selectedCount = this.selectedZips.size;
+                
+                // Update selection info
+                document.getElementById('selectedZips').textContent = selectedCount.toLocaleString();
+                document.getElementById('selectionCount').textContent = `${selectedCount} ZIP codes selected`;
+                
+                const selectionInfo = document.getElementById('selectionInfo');
+                if (selectedCount > 0) {
+                    selectionInfo.style.display = 'block';
+                } else {
+                    selectionInfo.style.display = 'none';
+                }
+                
+                // Calculate aggregated statistics
+                if (selectedCount > 0) {
+                    const aggregatedData = this.calculateAggregatedStats();
+                    this.displaySummaryTable(aggregatedData);
+                    
+                    // Enable export buttons
+                    document.getElementById('exportCSV').disabled = false;
+                    document.getElementById('exportJSON').disabled = false;
+                } else {
+                    this.clearSummaryTable();
+                    
+                    // Disable export buttons
+                    document.getElementById('exportCSV').disabled = true;
+                    document.getElementById('exportJSON').disabled = true;
+                }
+            }
+
+            calculateAggregatedStats() {
+                // Filter features based on ACTUALLY selected ZIP codes
+                const selectedFeatures = this.allData.features.filter(feature => {
+                    const zipCode = this.getZipCode(feature);
+                    return this.selectedZips.has(zipCode);
+                });
+                
+                console.log(`Calculating stats for ${selectedFeatures.length} selected features out of ${this.selectedZips.size} selected ZIP codes`);
+                
+                if (selectedFeatures.length === 0) return {};
+                
+                const aggregated = {};
+                const sumFields = [];
+                const avgFields = [];
+                
+                // Identify field types from first feature
+                if (selectedFeatures[0] && selectedFeatures[0].properties) {
+                    Object.keys(selectedFeatures[0].properties).forEach(key => {
+                        const lowerKey = key.toLowerCase();
+                        if (lowerKey.includes('_pct') || 
+                            lowerKey.includes('percent') || 
+                            lowerKey.includes('rate') ||
+                            lowerKey.includes('median') ||
+                            lowerKey.includes('mean') ||
+                            lowerKey.includes('average') ||
+                            lowerKey.includes('avg')) {
+                            avgFields.push(key);
+                        } else if (typeof selectedFeatures[0].properties[key] === 'number') {
+                            sumFields.push(key);
+                        }
+                    });
+                }
+                
+                console.log('Sum fields:', sumFields);
+                console.log('Average fields:', avgFields);
+                
+                // Calculate sums for count fields
+                sumFields.forEach(field => {
+                    aggregated[field] = selectedFeatures.reduce((sum, feature) => {
+                        const value = feature.properties[field];
+                        return sum + (typeof value === 'number' && !isNaN(value) ? value : 0);
+                    }, 0);
+                });
+                
+                // Calculate averages for percentage/rate/median fields
+                avgFields.forEach(field => {
+                    const values = selectedFeatures
+                        .map(feature => feature.properties[field])
+                        .filter(value => typeof value === 'number' && !isNaN(value));
+                    
+                    if (values.length > 0) {
+                        aggregated[field] = values.reduce((sum, value) => sum + value, 0) / values.length;
+                    }
+                });
+                
+                console.log('Aggregated results:', aggregated);
+                return aggregated;
+            }
+
+            displaySummaryTable(data) {
+                const tbody = document.getElementById('summaryTableBody');
+                tbody.innerHTML = '';
+                
+                // Sort entries by key name for better organization
+                const sortedEntries = Object.entries(data).sort(([a], [b]) => a.localeCompare(b));
+                
+                sortedEntries.forEach(([key, value]) => {
+                    const row = document.createElement('tr');
+                    
+                    const keyCell = document.createElement('td');
+                    keyCell.textContent = this.formatFieldName(key);
+                    keyCell.className = 'fw-medium';
+                    
+                    const valueCell = document.createElement('td');
+                    valueCell.textContent = this.formatValue(key, value);
+                    valueCell.className = 'text-end';
+                    
+                    row.appendChild(keyCell);
+                    row.appendChild(valueCell);
+                    tbody.appendChild(row);
+                });
+            }
+
+            clearSummaryTable() {
+                const tbody = document.getElementById('summaryTableBody');
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="2" class="text-center text-muted">
+                            <i class="fas fa-mouse-pointer me-2"></i>
+                            Select ZIP codes to view summary
+                        </td>
+                    </tr>
+                `;
+            }
+
+            formatFieldName(field) {
+                return field
+                    .replace(/_/g, ' ')
+                    .replace(/\b\w/g, l => l.toUpperCase());
+            }
+
+            formatValue(field, value) {
+                const lowerField = field.toLowerCase();
+                if (lowerField.includes('_pct') || 
+                    lowerField.includes('percent') || 
+                    lowerField.includes('rate')) {
+                    return `${value.toFixed(2)}%`;
+                } else if (lowerField.includes('median') && lowerField.includes('income')) {
+                    return `$${value.toLocaleString()}`;
+                } else if (Number.isInteger(value)) {
+                    return value.toLocaleString();
+                } else {
+                    return value.toFixed(2);
+                }
+            }
+
+            calculatePercentile(values, percentile) {
+                const sorted = values.slice().sort((a, b) => a - b);
+                const index = (percentile / 100) * (sorted.length - 1);
+                const lower = Math.floor(index);
+                const upper = Math.ceil(index);
+                const weight = index % 1;
+                
+                if (upper >= sorted.length) return sorted[sorted.length - 1];
+                return sorted[lower] * (1 - weight) + sorted[upper] * weight;
+            }
+
+            setupEventListeners() {
+                // Draw polygon button
+                document.getElementById('drawPolygon').addEventListener('click', () => {
+                    if (!this.isDrawing) {
+                        this.map.addControl(this.drawControl);
+                        this.isDrawing = true;
+                        
+                        // Update button appearance
+                        const btn = document.getElementById('drawPolygon');
+                        btn.innerHTML = '<i class="fas fa-times me-2"></i>Cancel Drawing';
+                        btn.classList.remove('btn-custom');
+                        btn.classList.add('btn-outline-custom');
+                        
+                        this.debug('Drawing mode activated - draw a polygon or rectangle');
+                        
+                        // Add temporary event listener for ESC key
+                        const escHandler = (e) => {
+                            if (e.key === 'Escape') {
+                                this.cancelDrawing();
+                                document.removeEventListener('keydown', escHandler);
+                            }
+                        };
+                        document.addEventListener('keydown', escHandler);
+                    } else {
+                        this.cancelDrawing();
+                    }
+                });
+
+                // Clear selection button
+                document.getElementById('clearSelection').addEventListener('click', () => {
+                    this.clearSelection();
+                });
+
+                // Export buttons
+                document.getElementById('exportCSV').addEventListener('click', () => {
+                    this.exportData('csv');
+                });
+
+                document.getElementById('exportJSON').addEventListener('click', () => {
+                    this.exportData('json');
+                });
+
+                // Quick filter
+                document.getElementById('quickFilter').addEventListener('change', (e) => {
+                    this.applyQuickFilter(e.target.value);
+                });
+            }
+
+            cancelDrawing() {
+                if (this.isDrawing) {
+                    this.map.removeControl(this.drawControl);
+                    this.isDrawing = false;
+                    
+                    const btn = document.getElementById('drawPolygon');
+                    btn.innerHTML = '<i class="fas fa-draw-polygon me-2"></i>Draw Selection Area';
+                    btn.classList.remove('btn-outline-custom');
+                    btn.classList.add('btn-custom');
+                    
+                    this.debug('Drawing mode cancelled');
+                }
+            }
+
+            applyQuickFilter(filterType) {
+                this.clearSelection();
+                
+                if (!filterType || !this.geojsonLayer) return;
+                
+                let selectedCount = 0;
+                
+                this.geojsonLayer.eachLayer((layer) => {
+                    const feature = layer.feature;
+                    const properties = feature.properties;
+                    let shouldSelect = false;
+                    
+                    switch(filterType) {
+                        case 'high_population':
+                            const popValue = properties[this.populationField] || 0;
+                            shouldSelect = popValue > 50000;
+                            break;
+                        case 'urban':
+                            shouldSelect = (properties.urban_pct || properties.urban || 0) > 80;
+                            break;
+                        case 'rural':
+                            shouldSelect = (properties.rural_pct || properties.rural || 0) > 50;
+                            break;
+                        case 'pre_k_90th':
+                            shouldSelect = this.isIn90thPercentile(properties, this.gradeFields.pre_k);
+                            break;
+                        case 'grade1_90th':
+                            shouldSelect = this.isIn90thPercentile(properties, this.gradeFields.grade1);
+                            break;
+                        case 'grade2_90th':
+                            shouldSelect = this.isIn90thPercentile(properties, this.gradeFields.grade2);
+                            break;
+                        case 'grade3_90th':
+                            shouldSelect = this.isIn90thPercentile(properties, this.gradeFields.grade3);
+                            break;
+                        case 'grade4_90th':
+                            shouldSelect = this.isIn90thPercentile(properties, this.gradeFields.grade4);
+                            break;
+                        case 'grade5_90th':
+                            shouldSelect = this.isIn90thPercentile(properties, this.gradeFields.grade5);
+                            break;
+                    }
+                    
+                    if (shouldSelect) {
+                        const zipCode = this.getZipCode(feature);
+                        this.selectedZips.add(zipCode);
+                        layer.setStyle({
+                            fillColor: '#ff6b35',
+                            fillOpacity: 0.8,
+                            color: '#ff6b35',
+                            weight: 3
+                        });
+                        layer.options.isSelected = true;
+                        selectedCount++;
+                    }
+                });
+                
+                this.debug(`Quick filter ${filterType}: ${selectedCount} ZIP codes selected`);
+                this.updateSummary();
+            }
+
+            isIn90thPercentile(properties, fieldName) {
+                if (!fieldName || !properties[fieldName]) return false;
+                
+                // Get all values for this field across all features
+                const allValues = this.allData.features
+                    .map(f => f.properties[fieldName])
+                    .filter(val => typeof val === 'number' && !isNaN(val));
+                
+                if (allValues.length === 0) return false;
+                
+                const threshold = this.calculatePercentile(allValues, 90);
+                return properties[fieldName] >= threshold;
+            }
+
+            exportData(format) {
+                const selectedFeatures = this.allData.features.filter(feature => 
+                    this.selectedZips.has(this.getZipCode(feature))
+                );
+                
+                const aggregatedData = this.calculateAggregatedStats();
+                
+                if (format === 'csv') {
+                    this.exportCSV(selectedFeatures, aggregatedData);
+                } else if (format === 'json') {
+                    this.exportJSON(selectedFeatures, aggregatedData);
+                }
+            }
+
+            exportCSV(features, aggregatedData) {
+                let csv = 'ZIP_Code,';
+                if (features.length > 0) {
+                    csv += Object.keys(features[0].properties).join(',') + '\n';
+                    
+                    features.forEach(feature => {
+                        const zipCode = this.getZipCode(feature);
+                        csv += zipCode + ',';
+                        csv += Object.values(feature.properties).join(',') + '\n';
+                    });
+                }
+                
+                // Add aggregated summary
+                csv += '\n\nAggregated Summary\n';
+                csv += 'Metric,Value\n';
+                Object.entries(aggregatedData).forEach(([key, value]) => {
+                    csv += `"${key}",${value}\n`;
+                });
+                
+                this.downloadFile(csv, 'zip_analysis.csv', 'text/csv');
+            }
+
+            exportJSON(features, aggregatedData) {
+                const exportData = {
+                    summary: aggregatedData,
+                    selected_count: features.length,
+                    export_date: new Date().toISOString(),
+                    features: features
+                };
+                
+                this.downloadFile(
+                    JSON.stringify(exportData, null, 2), 
+                    'zip_analysis.json', 
+                    'application/json'
+                );
+            }
+
+            downloadFile(content, filename, contentType) {
+                const blob = new Blob([content], { type: contentType });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+            }
+
+            updateUI() {
+                // Hide debug info after 3 seconds
+                setTimeout(() => {
+                    document.getElementById('debugInfo').style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        // Initialize dashboard when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new ZipCodeDashboard();
+        });
+    </script>
+</body>
+</html>
